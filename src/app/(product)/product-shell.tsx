@@ -29,7 +29,7 @@ export function ProductShell() {
     }
   }
 
-  const exploreActive = pathname === "/preferences" || pathname.startsWith("/discover");
+  const exploreActive = pathname.startsWith("/discover");
   return (
     <header className={styles.header}>
       <Link className={styles.brand} href="/discover" aria-label="RepoForge home">Repo<b>Forge</b></Link>
