@@ -5,10 +5,10 @@
 .nav a, .nav span, .preferences { min-height: 44px; display: inline-flex; align-items: center; gap: 5px; border-bottom: 2px solid transparent; color: var(--muted); text-decoration: none; }
 .nav a[aria-current="page"], .preferences[aria-current="page"] { border-color: var(--ink); color: var(--ink); }
 .nav span { opacity: .52; }
-.nav small { font: 400 8px "IBM Plex Mono", monospace; text-transform: uppercase; }
+.nav small { font: 400 11px "IBM Plex Mono", monospace; text-transform: uppercase; }
 .tools { display: flex; align-items: center; gap: 8px; }
 .preferences { padding-inline: 5px; font-size: 13px; }
-.theme, .lock { min-height: 44px; padding: 0 10px; border: 1px solid var(--line); border-radius: 2px; background: var(--surface); font: 400 11px "IBM Plex Mono", monospace; }
+.theme, .lock { min-height: 44px; padding: 0 10px; border: 1px solid var(--line); border-radius: 2px; background: var(--surface); font: 400 12px "IBM Plex Mono", monospace; }
 .lock { border-color: transparent; color: var(--muted); }
 .content { min-height: calc(100vh - 104px); }
 @media (max-width: 760px) {
