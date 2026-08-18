@@ -1,0 +1,176 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model LocalSession {
+  id               String   @id @default(uuid()) @db.Uuid
+  tokenHash        String   @unique
+  requestTokenHash String
+  createdAt        DateTime @default(now())
+  lastSeenAt       DateTime @default(now())
+  expiresAt        DateTime
+
+  @@index([expiresAt])
+}
+
+model PreferenceProfile {
+  id                 String   @id @default("personal")
+  targetBuyerProblem String   @default("")
+  strongestStack     String   @default("")
+  buildCapacity      String   @default("")
+  businessModel      String   @default("")
+  hardLimits         String   @default("")
+  version            Int      @default(1)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  discoveryRuns DiscoveryRun[]
+}
+
+model DiscoveryRun {
+  id                   String              @id @default(uuid()) @db.Uuid
+  profileId            String
+  profileVersion       Int
+  status               DiscoveryRunStatus @default(RUNNING)
+  runDate              DateTime            @default(now())
+  thresholdUsed        Int                 @default(100)
+  thresholdWasLowered  Boolean             @default(false)
+  querySnapshot        Json
+  errorCode            String?
+  errorMessage         String?
+  rateLimitRemaining   Int?
+  rateLimitResetAt     DateTime?
+  completedAt          DateTime?
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
+
+  profile    PreferenceProfile  @relation(fields: [profileId], references: [id])
+  candidates DiscoveryCandidate[]
+  queryItems DiscoveryQueryItem[]
+
+  @@index([createdAt])
+}
+
+enum DiscoveryRunStatus {
+  RUNNING
+  COMPLETE
+  FAILED
+  RATE_LIMITED
+}
+
+model DiscoveryQueryItem {
+  id             String @id @default(uuid()) @db.Uuid
+  runId          String @db.Uuid
+  queryKey       String
+  queryText      String
+  resultPosition Int
+  repositoryId   String
+
+  run        DiscoveryRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  repository Repository   @relation(fields: [repositoryId], references: [githubId])
+
+  @@unique([runId, queryKey, resultPosition])
+  @@index([runId, repositoryId])
+}
+
+model Repository {
+  githubId        String   @id
+  nodeId          String
+  owner           String
+  name            String
+  fullName        String
+  htmlUrl         String
+  apiUrl          String
+  description     String?
+  defaultBranch   String
+  isPrivate       Boolean
+  isArchived      Boolean
+  isFork          Boolean
+  mirrorUrl       String?
+  parentFullName  String?
+  stars           Int
+  forks           Int
+  watchers        Int
+  openIssues      Int
+  primaryLanguage String?
+  topics          String[]
+  licenseSpdx     String?
+  pushedAt        DateTime?
+  githubCreatedAt DateTime
+  githubUpdatedAt DateTime
+  observedAt      DateTime @default(now())
+
+  queryItems  DiscoveryQueryItem[]
+  candidates DiscoveryCandidate[]
+  selections RepositorySelection[]
+
+  @@unique([fullName])
+}
+
+model DiscoveryCandidate {
+  id                    String   @id @default(uuid()) @db.Uuid
+  runId                 String   @db.Uuid
+  repositoryId          String
+  included              Boolean
+  exclusionCode         String?
+  exclusionDetail       String?
+  packageJsonFound      Boolean  @default(false)
+  jsTsRatio             Float    @default(0)
+  latestCommitSha       String?
+  latestCommitAt        DateTime?
+  forkAheadBy           Int?
+  forkTotalCommits      Int?
+  npmPackageName        String?
+  npmMonthlyDownloads   Int?
+  licenseFileNames      String[]
+  readmeExcerpt         String?
+  matchReasons          String[]
+  warnings              String[]
+  repositoryFitScore    Int      @default(0)
+  activityScore         Int      @default(0)
+  reuseIndicatorScore   Int      @default(0)
+  demandProxyScore      Int      @default(0)
+  adoptionScore         Int      @default(0)
+  discoveryScore        Int      @default(0)
+  rank                  Int?
+  inspectedAt           DateTime @default(now())
+
+  run        DiscoveryRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  repository Repository   @relation(fields: [repositoryId], references: [githubId])
+  selection  RepositorySelection?
+
+  @@unique([runId, repositoryId])
+  @@index([runId, included, rank])
+}
+
+model RepositorySelection {
+  id             String   @id @default(uuid()) @db.Uuid
+  candidateId    String   @unique @db.Uuid
+  repositoryId   String
+  commitSha      String
+  selectedAt     DateTime @default(now())
+  version        Int      @default(1)
+
+  candidate  DiscoveryCandidate @relation(fields: [candidateId], references: [id])
+  repository Repository          @relation(fields: [repositoryId], references: [githubId])
+
+  @@index([selectedAt])
+}
+
+model GitHubCacheEntry {
+  cacheKey     String   @id
+  url          String
+  status       Int
+  body         String
+  etag         String?
+  lastModified String?
+  capturedAt   DateTime @default(now())
+  expiresAt    DateTime
+
+  @@index([expiresAt])
+}
