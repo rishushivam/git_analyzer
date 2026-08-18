@@ -34,7 +34,7 @@ export function UnlockForm() {
     <form onSubmit={submit}>
       <label className="field">
         <span className="label">Local access secret</span>
-        <input name="secret" type="password" autoComplete="current-password" autoFocus required placeholder="Paste the secret from your terminal" />
+        <input name="secret" type="password" autoComplete="current-password" required placeholder="Paste the secret from your terminal" />
       </label>
       {error ? <p className="error-banner" role="alert">{error}</p> : null}
       <button className="button button-primary" type="submit" disabled={pending}>
@@ -43,4 +43,3 @@ export function UnlockForm() {
     </form>
   );
 }
-
