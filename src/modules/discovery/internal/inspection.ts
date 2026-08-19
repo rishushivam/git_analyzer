@@ -12,6 +12,7 @@ import {
   type GitHubRepository
 } from "@/platform/github/schemas";
 import { verifiedMonthlyDownloads } from "@/platform/npm/registry";
+import { hasRecognizedLicense, requiresRecognizedLicense } from "./eligibility";
 import { isObviousCrypto, isReadmeOnlyList, isTutorialOrExample, nicheMatchCount, scoreActivity, scoreRepositoryFit, scoreReuse } from "./ranking";
 import type { CandidateInspection, ExclusionCode, PackageEvidence } from "./types";
 
@@ -120,6 +121,9 @@ export async function inspectRepository(searchRepository: GitHubRepository, pref
   const rootTree = (await githubJson(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/git/trees/${pinnedRef}`, githubTreeSchema)).data;
   const rootFiles = rootTree.tree.filter((entry) => entry.type === "blob").map((entry) => entry.path);
   candidate.licenseFileNames = rootFiles.filter((path) => /^(licen[cs]e|copying|notice)(\.|$)/i.test(path));
+  if (requiresRecognizedLicense(preferences.hardLimits) && !hasRecognizedLicense(repository.license?.spdx_id)) {
+    return exclude(candidate, "LICENSE_REVIEW_REQUIRED", "GitHub could not identify a reusable license, and your hard limits require clear reuse rights.");
+  }
   candidate.packageJsonFound = rootFiles.some((path) => path === "package.json");
   if (!candidate.packageJsonFound) return exclude(candidate, "NO_ROOT_PACKAGE_JSON", "No package.json exists at the repository root.");
 

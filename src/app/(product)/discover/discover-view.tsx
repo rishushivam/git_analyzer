@@ -15,6 +15,7 @@ const exclusionNames: Record<string, string> = {
   ARCHIVED_REPOSITORY: "Archived",
   MIRROR_REPOSITORY: "Mirror",
   LOW_OBSERVABLE_USAGE: "Low usage",
+  LICENSE_REVIEW_REQUIRED: "License review required",
   NO_ROOT_PACKAGE_JSON: "No root package",
   JAVASCRIPT_TYPESCRIPT_SHARE_LOW: "Stack mismatch",
   NO_RECENT_COMMIT: "Inactive",
