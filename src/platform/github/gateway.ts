@@ -56,7 +56,7 @@ async function requestUncached(url: string, ttlSeconds: number): Promise<GitHubR
   const key = stableKey(url);
   const cached = await prisma.gitHubCacheEntry.findUnique({ where: { cacheKey: key } });
   if (cached && cached.expiresAt > new Date()) {
-    return { data: JSON.parse(cached.body), rate: { remaining: null, resetAt: null }, link: null, fromCache: true };
+    return { data: JSON.parse(cached.body), rate: { remaining: null, resetAt: null }, link: cached.linkHeader, fromCache: true };
   }
 
   const headers = new Headers({
@@ -72,11 +72,12 @@ async function requestUncached(url: string, ttlSeconds: number): Promise<GitHubR
   const rate = parseRate(response.headers);
   latestRate = rate;
   if (response.status === 304 && cached) {
+    const linkHeader = response.headers.get("link") || cached.linkHeader;
     await prisma.gitHubCacheEntry.update({
       where: { cacheKey: key },
-      data: { expiresAt: new Date(Date.now() + ttlSeconds * 1000) }
+      data: { expiresAt: new Date(Date.now() + ttlSeconds * 1000), linkHeader }
     });
-    return { data: JSON.parse(cached.body), rate, link: response.headers.get("link"), fromCache: true };
+    return { data: JSON.parse(cached.body), rate, link: linkHeader, fromCache: true };
   }
   if (response.status === 401) {
     throw new GitHubRequestError("GITHUB_AUTH_REQUIRED", "GitHub rejected the configured token. Check GITHUB_TOKEN in .env.", 401);
@@ -100,6 +101,7 @@ async function requestUncached(url: string, ttlSeconds: number): Promise<GitHubR
   } catch {
     throw new GitHubRequestError("GITHUB_RESPONSE_INVALID", "GitHub returned invalid JSON.", 502);
   }
+  const linkHeader = response.headers.get("link");
   await prisma.gitHubCacheEntry.upsert({
     where: { cacheKey: key },
     create: {
@@ -109,6 +111,7 @@ async function requestUncached(url: string, ttlSeconds: number): Promise<GitHubR
       body,
       etag: response.headers.get("etag"),
       lastModified: response.headers.get("last-modified"),
+      linkHeader,
       expiresAt: new Date(Date.now() + ttlSeconds * 1000)
     },
     update: {
@@ -116,11 +119,12 @@ async function requestUncached(url: string, ttlSeconds: number): Promise<GitHubR
       body,
       etag: response.headers.get("etag"),
       lastModified: response.headers.get("last-modified"),
+      linkHeader,
       capturedAt: new Date(),
       expiresAt: new Date(Date.now() + ttlSeconds * 1000)
     }
   });
-  return { data, rate, link: response.headers.get("link"), fromCache: false };
+  return { data, rate, link: linkHeader, fromCache: false };
 }
 
 export function getLatestGitHubRate(): GitHubRate {

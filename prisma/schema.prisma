@@ -169,6 +169,7 @@ model GitHubCacheEntry {
   body         String
   etag         String?
   lastModified String?
+  linkHeader   String?
   capturedAt   DateTime @default(now())
   expiresAt    DateTime
 
