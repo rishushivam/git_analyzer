@@ -9,6 +9,20 @@ function normalizedTerms(text: string): string[] {
   return text.toLowerCase().split(/[^a-z0-9+#.]+/).filter((term) => term.length > 2 && !stopWords.has(term));
 }
 
+export function personalMatchTerms(candidate: CandidateInspection, preferences: CompletePreferenceProfile): string[] {
+  const text = repositoryText(candidate);
+  const personalTerms = [...new Set(normalizedTerms(preferences.targetBuyerProblem))];
+  return personalTerms.filter((term) => text.includes(term));
+}
+
+export function hasStrongPersonalMatch(candidate: CandidateInspection, preferences: CompletePreferenceProfile): boolean {
+  const personalTerms = [...new Set(normalizedTerms(preferences.targetBuyerProblem))];
+  if (personalTerms.length === 0) return false;
+  const matches = personalMatchTerms(candidate, preferences).length;
+  if (personalTerms.length === 1) return matches === 1;
+  return matches >= 2 && matches / personalTerms.length >= .5;
+}
+
 function containsTerm(text: string, term: string): boolean {
   return text.includes(term);
 }
@@ -41,12 +55,11 @@ export function nicheMatchCount(candidate: CandidateInspection): number {
 
 export function scoreRepositoryFit(candidate: CandidateInspection, preferences: CompletePreferenceProfile): number {
   const text = repositoryText(candidate);
-  const personalTerms = [...new Set(normalizedTerms(preferences.targetBuyerProblem))];
-  const personalHits = personalTerms.filter((term) => text.includes(term)).length;
   const nicheHits = nicheMatchCount(candidate);
   const stackTerms = normalizedTerms(preferences.strongestStack);
   const stackHit = stackTerms.some((term) => text.includes(term) || candidate.repository.language?.toLowerCase() === term);
-  return Math.min(5, (nicheHits > 0 ? 2 : 0) + (nicheHits >= 3 ? 1 : 0) + (personalHits > 0 ? 1 : 0) + (stackHit ? 1 : 0));
+  const personalMatch = hasStrongPersonalMatch(candidate, preferences);
+  return Math.min(5, (nicheHits > 0 ? 2 : 0) + (nicheHits >= 3 ? 1 : 0) + (personalMatch ? 1 : 0) + (stackHit ? 1 : 0));
 }
 
 export function scoreActivity(latestCommitAt: Date | null, runDate: Date): number {
@@ -107,8 +120,12 @@ export function compareCandidates(left: CandidateInspection, right: CandidateIns
 
 export function buildMatchReasons(candidate: CandidateInspection, preferences: CompletePreferenceProfile): string[] {
   const reasons: string[] = [];
-  if (candidate.repositoryFitScore >= 4) reasons.push(`Strong fit for ${preferences.targetBuyerProblem.toLowerCase()}`);
-  else if (candidate.repositoryFitScore >= 2) reasons.push("Related to the workflow niche");
+  const matchedPersonalTerms = personalMatchTerms(candidate, preferences);
+  if (hasStrongPersonalMatch(candidate, preferences)) {
+    reasons.push(`Buyer/problem evidence: ${matchedPersonalTerms.slice(0, 3).join(" · ")}`);
+  } else if (nicheMatchCount(candidate) > 0) {
+    reasons.push("Matches the workflow or automation problem shape");
+  }
   if (candidate.jsTsRatio >= .7) reasons.push("Strong JavaScript/TypeScript fit");
   if (candidate.reuseIndicatorScore >= 4) reasons.push("Clear reusable package or extension surface");
   else if (candidate.reuseIndicatorScore >= 2) reasons.push("Some reusable package signals");

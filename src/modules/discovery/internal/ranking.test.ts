@@ -1,6 +1,6 @@
 import type { CompletePreferenceProfile } from "@/modules/preferences/server";
 import type { GitHubRepository } from "@/platform/github/schemas";
-import { assignAdoptionScores, buildMatchReasons, calculateDiscoveryScore, compareCandidates, isObviousCrypto, isReadmeOnlyList, isTutorialOrExample, nicheMatchCount, scoreActivity, scoreRepositoryFit, scoreReuse } from "./ranking";
+import { assignAdoptionScores, buildMatchReasons, calculateDiscoveryScore, compareCandidates, hasStrongPersonalMatch, isObviousCrypto, isReadmeOnlyList, isTutorialOrExample, nicheMatchCount, scoreActivity, scoreRepositoryFit, scoreReuse } from "./ranking";
 import type { CandidateInspection } from "./types";
 
 const preferences: CompletePreferenceProfile = {
@@ -22,7 +22,7 @@ function repository(overrides: Partial<GitHubRepository> = {}): GitHubRepository
     owner: { login: "owner" },
     html_url: "https://github.com/owner/workflow-engine",
     url: "https://api.github.com/repos/owner/workflow-engine",
-    description: "TypeScript workflow automation engine for service businesses",
+    description: "TypeScript workflow automation engine for service businesses coordinating work manually",
     fork: false,
     mirror_url: null,
     created_at: "2024-01-01T00:00:00Z",
@@ -84,6 +84,19 @@ describe("truthful discovery ranking", () => {
     expect(buildMatchReasons(value, preferences)).toContain("Strong JavaScript/TypeScript fit");
   });
 
+  it("does not claim buyer fit from one generic target word", () => {
+    const developerTool = candidate({
+      repository: repository({ description: "TypeScript workflow automation platform for developers" }),
+      readmeExcerpt: "Build and deploy background jobs as a hosted service."
+    });
+    developerTool.repositoryFitScore = scoreRepositoryFit(developerTool, preferences);
+
+    expect(hasStrongPersonalMatch(developerTool, preferences)).toBe(false);
+    expect(developerTool.repositoryFitScore).toBe(4);
+    expect(buildMatchReasons(developerTool, preferences)).toContain("Matches the workflow or automation problem shape");
+    expect(buildMatchReasons(developerTool, preferences).join(" ")).not.toContain(preferences.targetBuyerProblem.toLowerCase());
+  });
+
   it("returns zero activity for missing and old commits", () => {
     expect(scoreActivity(null, new Date("2026-08-18T00:00:00Z"))).toBe(0);
     expect(scoreActivity(new Date("2024-01-01T00:00:00Z"), new Date("2026-08-18T00:00:00Z"))).toBe(0);
@@ -107,4 +120,3 @@ describe("truthful discovery ranking", () => {
     expect([high, low].sort(compareCandidates).map((item) => item.repository.id)).toEqual([2, 3]);
   });
 });
-
